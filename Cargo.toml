@@ -45,6 +45,7 @@ yare = "3"
 default = ["nasm"]
 nasm = ["sic_core/nasm"]
 avif-decoder = ["sic_core/avif-decoder"]
+heic-decoder = ["sic_io/heic-decoder"]
 
 output-test-images = []
 
