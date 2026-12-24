@@ -71,6 +71,8 @@ Otherwise, imagineer will attempt to infer the format from the output file exten
 `--help` can be used to view a complete list of supported image output formats. Included are:
 * `AVIF`, `BMP`, `OpenExr`, `Farbfeld`, `GIF`, `ICO`, `JPEG`, `PNG`, `PNM` (`PAM`, `PBM`, `PGM` and `PPM`), `QOI` `TGA`, `TIFF` and `WebP`.
 
+`HEIC` images can be used as input if imagineer is built with the `heic-decoder` feature: `cargo install imagineer --features heic-decoder`. As they can't be written, `--glob-input` skips them unless an `--output-format` is provided.
+
 
 
 The JPEG quality can optionally be set with `--jpeg-encoding-quality <value>`. The value should be in the range 1-100 (with default 80).
