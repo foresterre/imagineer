@@ -37,6 +37,7 @@ pub enum OperationId {
     Sharpen,
     Threshold,
     Thumbnail,
+    Tile,
     Unsharpen,
     VerticalGradient,
 
@@ -98,6 +99,7 @@ impl OperationId {
             OperationId::Sharpen => 0,
             OperationId::Threshold => 0,
             OperationId::Thumbnail => 2,
+            OperationId::Tile => 1,
             OperationId::Unsharpen => 2,
             OperationId::VerticalGradient => 2,
 
