@@ -13,6 +13,11 @@ In the changelog below, you may find the notable changes to [imagineer](https://
 
 - Added image operation `thumbnail`, a faster way to make images smaller, which follows `preserve-aspect-ratio`
 - Added image operation `tile`, which repeats an image loaded from a path over the input image
+- Added support for decoding HEIC images, with the optional `heic-decoder` feature
+
+### Fixed
+
+- An existing output file is no longer emptied if the output format isn't supported
 
 ## 0.25.1 - 2026-11-16
 

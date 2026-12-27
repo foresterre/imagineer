@@ -97,9 +97,19 @@ where
         None
     };
 
+    let encode_settings = create_encode_settings(config)?;
+
+    // Fail on an unsupported output format before the output file is created: if it's also the
+    // input file, its contents would be lost.
+    create_dynamic_encoder(
+        io::Cursor::new(Vec::new()),
+        config,
+        &encode_settings,
+        output_path_variant,
+    )?;
+
     // Create a writer and the encoder
     let writer = supply_writer(format)?;
-    let encode_settings = create_encode_settings(config)?;
     let dynamic_encoder =
         create_dynamic_encoder(writer, config, &encode_settings, output_path_variant)?;
 

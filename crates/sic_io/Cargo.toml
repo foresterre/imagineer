@@ -12,7 +12,11 @@ rust-version.workspace = true
 
 [dependencies]
 sic_core = { workspace = true }
+heifer = { version = "1.10", default-features = false, features = ["heic", "image"], optional = true }
 thiserror = { workspace = true }
+
+[features]
+heic-decoder = ["dep:heifer"] # decodes HEIC in pure Rust, no native library required
 
 [dev-dependencies]
 parameterized = { workspace = true }
