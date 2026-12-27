@@ -21,6 +21,9 @@ impl SicImageDecoder {
     /// Load an image using a reader.
     /// All images are currently loaded from memory.
     pub fn decode<R: Read>(&self, reader: &mut R) -> Result<SicImage, SicIoError> {
+        #[cfg(feature = "heic-decoder")]
+        register_heic_decoder();
+
         let reader = image::ImageReader::new(Cursor::new(read_image_to_buffer(reader)?))
             .with_guessed_format()
             .map_err(SicIoError::Io)?;
@@ -28,17 +31,23 @@ impl SicImageDecoder {
         match reader.format() {
             Some(image::ImageFormat::Png) => decode_png(reader, self.selected_frame),
             Some(image::ImageFormat::Gif) => decode_gif(reader, self.selected_frame),
-            Some(_) => reader
+            // `None` if the format is unknown, or if it's decoded by a hook of the image crate.
+            _ => reader
                 .decode()
                 .map_err(SicIoError::ImageError)
                 .map(SicImage::from),
-            None => Err(SicIoError::ImageError(image::error::ImageError::Decoding(
-                image::error::DecodingError::from_format_hint(
-                    image::error::ImageFormatHint::Unknown,
-                ),
-            ))),
         }
     }
+}
+
+/// Registers the HEIC decoder with the image crate, which doesn't support this format by itself.
+#[cfg(feature = "heic-decoder")]
+fn register_heic_decoder() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+
+    REGISTER.call_once(|| {
+        heifer::image_crate::register_image_decoder_hooks();
+    });
 }
 
 /// Constructs a reader which reads from the stdin.
@@ -300,6 +309,62 @@ mod tests {
             let decoder = SicImageDecoder::default();
             let result = decoder.decode(&mut file_reader(load_path).unwrap());
             assert!(result.is_ok());
+        }
+    }
+
+    #[test]
+    fn load_unknown_format_is_an_error() {
+        for data in [&b""[..], b"not an image"] {
+            let result = SicImageDecoder::default().decode(&mut &data[..]);
+            assert!(matches!(result, Err(SicIoError::ImageError(_))));
+        }
+    }
+
+    const HEIC: &str = "quad_64x48.heic";
+
+    #[cfg(not(feature = "heic-decoder"))]
+    #[test]
+    fn load_heic_without_decoder_is_an_error() {
+        let load_path = setup_test_image(HEIC);
+        let result = SicImageDecoder::default().decode(&mut file_reader(load_path).unwrap());
+        assert!(matches!(result, Err(SicIoError::ImageError(_))));
+    }
+
+    #[cfg(feature = "heic-decoder")]
+    mod heic {
+        use super::*;
+
+        // HEIC is lossy
+        fn assert_close(actual: [u8; 4], expected: [u8; 4]) {
+            for (a, e) in actual.iter().zip(expected) {
+                assert!(a.abs_diff(e) <= 6, "{actual:?} != {expected:?}");
+            }
+        }
+
+        #[test]
+        fn load_heic() {
+            // more than once: the decoder should only be registered the first time
+            for _ in 0..2 {
+                let load_path = setup_test_image(HEIC);
+                let image = SicImageDecoder::default()
+                    .decode(&mut file_reader(load_path).unwrap())
+                    .unwrap();
+
+                assert_eq!((image.as_ref().width(), image.as_ref().height()), (64, 48));
+                assert_close(image.get_pixel(8, 8).0, [254, 0, 0, 255]);
+                assert_close(image.get_pixel(56, 8).0, [0, 128, 1, 255]);
+                assert_close(image.get_pixel(8, 40).0, [0, 0, 254, 255]);
+                assert_close(image.get_pixel(56, 40).0, [255, 255, 0, 255]);
+            }
+        }
+
+        #[test]
+        fn load_truncated_heic_is_an_error() {
+            let bytes = std::fs::read(setup_test_image(HEIC)).unwrap();
+            for len in [16, bytes.len() / 2, bytes.len() - 1] {
+                let result = SicImageDecoder::default().decode(&mut &bytes[..len]);
+                assert!(matches!(result, Err(SicIoError::ImageError(_))), "{len}");
+            }
         }
     }
 

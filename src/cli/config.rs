@@ -1,5 +1,6 @@
 use crate::cli::app::arg_names::{
-    ARG_GLOB_NO_SKIP_UNSUPPORTED_EXTENSIONS, ARG_INPUT, ARG_INPUT_GLOB, ARG_OUTPUT, ARG_OUTPUT_GLOB,
+    ARG_FORCED_OUTPUT_FORMAT, ARG_GLOB_NO_SKIP_UNSUPPORTED_EXTENSIONS, ARG_INPUT, ARG_INPUT_GLOB,
+    ARG_OUTPUT, ARG_OUTPUT_GLOB,
 };
 use crate::cli::glob_base_dir::glob_builder_base;
 use anyhow::{Context, bail};
@@ -11,7 +12,7 @@ use sic_image_engine::engine::Instr;
 use sic_io::decode::FrameIndex;
 use sic_io::encode_settings::gif::RepeatAnimation;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub enum PathVariant {
@@ -77,6 +78,7 @@ impl InputOutputMode {
                         let paths = Self::lookup_paths(
                             inputs,
                             !matches.get_flag(ARG_GLOB_NO_SKIP_UNSUPPORTED_EXTENSIONS),
+                            matches.contains_id(ARG_FORCED_OUTPUT_FORMAT),
                         )?;
 
                         CommonDir::try_new(paths)?
@@ -98,6 +100,7 @@ impl InputOutputMode {
     fn lookup_paths(
         inputs: impl Iterator<Item = Result<globwalk::DirEntry, globwalk::WalkError>>,
         filter_unsupported: bool,
+        has_forced_output_format: bool,
     ) -> anyhow::Result<Vec<PathBuf>> {
         let paths: Vec<PathBuf> = inputs
             .map(|entry| {
@@ -113,7 +116,7 @@ impl InputOutputMode {
             .collect::<anyhow::Result<Vec<PathBuf>>>()?;
 
         Ok(if filter_unsupported {
-            filter_unsupported_paths(paths)
+            filter_unsupported_paths(paths, has_forced_output_format)
         } else {
             paths
         })
@@ -121,9 +124,9 @@ impl InputOutputMode {
 }
 
 // remove paths with extensions we don't recognise
-fn filter_unsupported_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
-    // NB: We currently support all image formats which are also suported by `image`.
-    //     If that changes, we should also update this.
+fn filter_unsupported_paths(paths: Vec<PathBuf>, has_forced_output_format: bool) -> Vec<PathBuf> {
+    // NB: We currently support all image formats which are also suported by `image`, and HEIC as
+    //     input. If that changes, we should also update this.
 
     paths
         .into_iter()
@@ -131,10 +134,18 @@ fn filter_unsupported_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
             if let Ok(p) = image::ImageFormat::from_path(path) {
                 p.writing_enabled()
             } else {
-                false
+                // HEIC can't be written, so it's only supported with another output format.
+                has_forced_output_format && is_decodable_heic(path)
             }
         })
         .collect()
+}
+
+fn is_decodable_heic(path: &Path) -> bool {
+    cfg!(feature = "heic-decoder")
+        && path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("heic") || ext.eq_ignore_ascii_case("heif"))
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -387,7 +398,7 @@ mod tests {
 
         let path_bufs = to_path_bufs(paths);
         let expected_path_bufs = to_path_bufs(&[paths[0], paths[1], paths[2]]);
-        let filtered = filter_unsupported_paths(path_bufs);
+        let filtered = filter_unsupported_paths(path_bufs, false);
 
         assert_eq!(filtered, expected_path_bufs);
     }
@@ -419,9 +430,21 @@ mod tests {
 
             let path_bufs = to_path_bufs(paths_in);
             let expected_path_bufs = to_path_bufs(paths_expected);
-            let filtered = filter_unsupported_paths(path_bufs);
+            let filtered = filter_unsupported_paths(path_bufs, false);
 
             assert_eq!(filtered, expected_path_bufs);
+        }
+
+        #[parameterized(has_forced_output_format = { false, true })]
+        fn heic_is_only_kept_with_another_output_format(has_forced_output_format: bool) {
+            let paths = ["a.heic", "IMG_1.HEIC", "a.heif", "a.png", "heic"].map(PathBuf::from);
+            let filtered = filter_unsupported_paths(paths.to_vec(), has_forced_output_format);
+
+            if cfg!(feature = "heic-decoder") && has_forced_output_format {
+                assert_eq!(filtered, paths[..4]);
+            } else {
+                assert_eq!(filtered, paths[3..4]);
+            }
         }
     }
 }
