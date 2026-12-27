@@ -43,6 +43,7 @@ pub enum ImgOp {
     Sharpen,
     Threshold,
     Thumbnail((u32, u32)),
+    Tile(ImageFromPath),
     Unsharpen((f32, i32)),
     VerticalGradient(GradientInput),
 }

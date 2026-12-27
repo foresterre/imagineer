@@ -48,6 +48,10 @@ mod tests {
         vec![op(ImgOp::Diff(ImageFromPath::new(path.into())))]
     }
 
+    fn tile(path: &str) -> Vec<Instr> {
+        vec![op(ImgOp::Tile(ImageFromPath::new(path.into())))]
+    }
+
     fn overlay(path: &str, x: i64, y: i64) -> Vec<Instr> {
         vec![op(ImgOp::Overlay(OverlayInputs::new(
             ImageFromPath::new(path.into()),
@@ -277,6 +281,34 @@ mod tests {
     )]
     fn diff_ok(input: &str, expected: Vec<Instr>) {
         assert_eq!(parse_script(input).unwrap(), expected);
+    }
+
+    #[parameterized(
+        input = {
+            "tile \"/my/path/input.jpg\";",
+            "tile 'C:\\Users\\Some Name\\input.jpg'",
+            "TILE 'input.jpg';",
+        },
+        expected = {
+            tile("/my/path/input.jpg"),
+            tile("C:\\Users\\Some Name\\input.jpg"),
+            tile("input.jpg"),
+        }
+    )]
+    fn tile_ok(input: &str, expected: Vec<Instr>) {
+        assert_eq!(parse_script(input).unwrap(), expected);
+    }
+
+    #[parameterized(
+        input = {
+            "tile",
+            "tile input.jpg",
+            "tile 'a.png' 'b.png'",
+            "tile 1",
+        }
+    )]
+    fn tile_err(input: &str) {
+        assert!(parse_script(input).is_err(), "{input:?} should be rejected");
     }
 
     #[parameterized(

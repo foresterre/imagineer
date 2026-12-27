@@ -471,6 +471,40 @@ mod thumbnail {
 }
 
 #[cfg(test)]
+mod tile {
+    use super::*;
+    use crate::common::*;
+
+    #[test]
+    fn tile() {
+        let mut process = command(
+            DEFAULT_IN,
+            "cio_tile.png",
+            &[
+                "--tile",
+                setup_input_path("3x2_wbaaba.png").to_str().unwrap(),
+            ]
+            .join(" "),
+        );
+        let result = process.wait();
+        assert!(result.is_ok());
+        assert!(result.unwrap().success());
+    }
+
+    #[test]
+    fn tile_invalid_path() {
+        let mut process = command(
+            DEFAULT_IN,
+            "cio_tile_invalid_path.png",
+            &["--tile", setup_input_path("0:1.png").to_str().unwrap()].join(" "),
+        );
+        let result = process.wait();
+        assert!(result.is_ok());
+        assert_not!(result.unwrap().success());
+    }
+}
+
+#[cfg(test)]
 mod resize {
     use super::*;
     use crate::common::*;

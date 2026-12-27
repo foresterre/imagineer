@@ -188,6 +188,7 @@ impl ImageEngine {
                 operations::thumbnail::Thumbnail::new(*width, *height, aspect_ratio)
                     .apply_operation(&mut self.image)
             }
+            ImgOp::Tile(path) => operations::tile::Tile::new(path).apply_operation(&mut self.image),
             ImgOp::Unsharpen((sigma, threshold)) => {
                 operations::unsharpen::Unsharpen::new(*sigma, *threshold)
                     .apply_operation(&mut self.image)
@@ -1249,6 +1250,47 @@ mod tests {
                 &res_image,
                 out_!("test_overlay_self_se_quarter.png"),
             );
+        }
+    }
+
+    mod tile {
+        use super::*;
+
+        #[test]
+        fn tile_repeats_over_input() {
+            let img = sic_testing::open_test_image(sic_testing::in_!("3x3_babababab.png"));
+            let tile = sic_testing::in_!("2x2_bwwb.bmp");
+
+            let engine = ImageEngine::new(img);
+            let res = engine
+                .ignite(&[Instr::Operation(ImgOp::Tile(ImageFromPath::new(
+                    tile.into(),
+                )))])
+                .unwrap();
+
+            assert_eq!(res.dimensions(), (3, 3));
+
+            let black = Rgba([0, 0, 0, 255]);
+            let white = Rgba([255, 255, 255, 255]);
+
+            for (x, y, pixel) in res.pixels() {
+                let expected = if (x + y) % 2 == 0 { black } else { white };
+                assert_eq!(pixel, expected, "pixel at ({x}, {y})");
+            }
+
+            output_test_image_for_manual_inspection(&res, out_!("test_tile_3x3.png"));
+        }
+
+        #[test]
+        fn tile_invalid_path() {
+            let img = setup_default_test_image();
+
+            let engine = ImageEngine::new(img);
+            let res = engine.ignite(&[Instr::Operation(ImgOp::Tile(ImageFromPath::new(
+                "0:1.png".into(),
+            )))]);
+
+            assert!(matches!(res, Err(SicImageEngineError::LoadImageFromPath)));
         }
     }
 

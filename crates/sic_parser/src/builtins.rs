@@ -70,6 +70,9 @@ pub fn operation<A: Argument>(call: &Call<'_, A>) -> Result<ImgOp, ResolveError>
         "sharpen" => call.bind([]).map(|()| ImgOp::Sharpen),
         "threshold" => call.bind([]).map(|()| ImgOp::Threshold),
         "thumbnail" => call.bind(["width", "height"]).map(ImgOp::Thumbnail),
+        "tile" => call
+            .bind(["path"])
+            .map(|(path,)| ImgOp::Tile(ImageFromPath::new(path))),
         "unsharpen" => call.bind(["sigma", "threshold"]).map(ImgOp::Unsharpen),
         "vertical-gradient" => call.bind(["from", "to"]).map(|(Color(from), Color(to))| {
             ImgOp::VerticalGradient(GradientInput::new((from, to)))

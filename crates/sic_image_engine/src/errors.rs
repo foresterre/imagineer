@@ -42,6 +42,9 @@ pub enum SicImageEngineError {
     )]
     IndexColorsQuantSampleFactorOutOfRange(u32),
 
+    #[error("Unable to tile; the tile image should be at least 1x1 pixels, but was {0}x{1} pixels")]
+    TileEmptyImage(u32, u32),
+
     #[error("Unable to load font: '{0}'")]
     FontError(sic_core::ab_glyph::InvalidFont),
 
