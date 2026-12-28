@@ -24,7 +24,21 @@ fn threshold_image(img: &mut DynamicImage) -> DynamicImage {
     let out = imageproc::contrast::threshold(
         &gray_image,
         best_threshold,
-        imageproc::contrast::ThresholdType::Truncate,
+        imageproc::contrast::ThresholdType::Binary,
     );
     DynamicImage::ImageLuma8(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sic_core::image::GrayImage;
+
+    #[test]
+    fn threshold_produces_binary_pixels() {
+        let gray = GrayImage::from_raw(4, 1, vec![20, 20, 200, 200]).unwrap();
+        let mut image = DynamicImage::ImageLuma8(gray);
+        Threshold::new().apply_to_frame(&mut image).unwrap();
+        assert_eq!(image.to_luma8().into_raw(), vec![0, 0, 255, 255]);
+    }
 }
